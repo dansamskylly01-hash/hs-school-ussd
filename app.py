@@ -1,4 +1,4 @@
-from flask import Flask, request
+from flask import Flask, request, Response
 import os
 
 app = Flask(__name__)
@@ -9,9 +9,12 @@ students = {
     "BFS/003": {"name": "DAVID", "class": "JSS1", "balance": 0},
 }
 
-@app.route('/ussd', methods=['POST'])
+@app.route('/ussd', methods=['GET', 'POST'])
 def ussd():
     text = request.form.get("text", "")
+    if text is None:
+        text = ""
+    text = text.strip()
     parts = text.split("*") if text else []
     
     if text == "":
@@ -21,7 +24,7 @@ def ussd():
     elif len(parts) == 1 and parts[0] == "1":
         response = "CON Enter Student ID\ne.g. BFS/001"
     elif len(parts) == 2 and parts[0] == "1":
-        student_id = parts[1].upper()
+        student_id = parts[1].upper().strip()
         student = students.get(student_id)
         if student:
             if student["balance"] == 0:
@@ -34,7 +37,7 @@ def ussd():
         response = "END To pay fees, please visit H&S School office. Thank you!"
     else:
         response = "END Invalid choice. Please try again."
-    return response
+    return Response(response, mimetype='text/plain')
 
 @app.route('/')
 def home():

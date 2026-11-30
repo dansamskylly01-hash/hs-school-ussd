@@ -10,34 +10,52 @@ students = {
 }
 
 @app.route('/ussd', methods=['GET', 'POST'])
+@app.route('/ussd/', methods=['GET', 'POST'])
 def ussd():
-    text = request.form.get("text", "")
-    if text is None:
+    try:
+        # AT can send as form, JSON, or URL - accept all 3
         text = ""
-    text = text.strip()
-    parts = text.split("*") if text else []
-    
-    if text == "":
-        response = "CON Welcome to H&S NURSERY AND PRIMARY SCHOOL\n"
-        response += "1. Check Fees Balance\n"
-        response += "2. Pay Fees"
-    elif len(parts) == 1 and parts[0] == "1":
-        response = "CON Enter Student ID\ne.g. BFS/001"
-    elif len(parts) == 2 and parts[0] == "1":
-        student_id = parts[1].upper().strip()
-        student = students.get(student_id)
-        if student:
-            if student["balance"] == 0:
-                response = f"END {student['name']} ({student_id})\nClass: {student['class']}\nFees: PAID - Balance 0. Thank you!"
+        if request.form:
+            text = request.form.get("text", "")
+        if not text and request.args:
+            text = request.args.get("text", "")
+        if not text:
+            try:
+                data = request.get_json(silent=True)
+                if data:
+                    text = data.get("text", "")
+            except:
+                pass
+        if text is None:
+            text = ""
+        text = str(text).strip()
+
+        parts = text.split("*") if text else []
+
+        if text == "":
+            response = "CON Welcome to H&S NURSERY AND PRIMARY SCHOOL\n1. Check Fees Balance\n2. Pay Fees"
+        elif len(parts) == 1 and parts[0] == "1":
+            response = "CON Enter Student ID\ne.g. BFS/001"
+        elif len(parts) == 2 and parts[0] == "1":
+            student_id = parts[1].upper().strip()
+            student = students.get(student_id)
+            if student:
+                if student["balance"] == 0:
+                    response = f"END {student['name']} ({student_id})\nClass: {student['class']}\nFees: PAID - Balance 0. Thank you!"
+                else:
+                    response = f"END {student['name']} ({student_id})\nClass: {student['class']}\nFees Balance: N{student['balance']:,}\nPlease pay at school office."
             else:
-                response = f"END {student['name']} ({student_id})\nClass: {student['class']}\nFees Balance: N{student['balance']:,}\nPlease pay at school office."
+                response = "END Student ID not found. Please check and try again."
+        elif len(parts) == 1 and parts[0] == "2":
+            response = "END To pay fees, please visit H&S School office. Thank you!"
         else:
-            response = "END Student ID not found. Please check and try again."
-    elif len(parts) == 1 and parts[0] == "2":
-        response = "END To pay fees, please visit H&S School office. Thank you!"
-    else:
-        response = "END Invalid choice. Please try again."
-    return Response(response, mimetype='text/plain')
+            response = "END Invalid choice. Please try again."
+
+        return Response(response, status=200, mimetype='text/plain')
+    except Exception as e:
+        # Never return 500 - AT shows "technical problems" on 500
+        print(f"USSD ERROR: {e}")
+        return Response("CON Welcome to H&S NURSERY AND PRIMARY SCHOOL\n1. Check Fees Balance\n2. Pay Fees", status=200, mimetype='text/plain')
 
 @app.route('/')
 def home():
